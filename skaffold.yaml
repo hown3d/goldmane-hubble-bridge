@@ -1,0 +1,14 @@
+apiVersion: skaffold/v4beta13
+kind: Config
+metadata:
+  name: goldmane-hubble-bridge
+build:
+  artifacts:
+    - image: goldmane-hubble-bridge
+      ko: {}
+manifests:
+  kustomize:
+    paths:
+      - deploy/
+deploy:
+  kubectl: {}

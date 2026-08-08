@@ -1,0 +1,32 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: goldmane-hubble-bridge
+  namespace: calico-system
+spec:
+  selector:
+    app: goldmane-hubble-bridge
+  type: ClusterIP
+  ports:
+  - name: grpc
+  # default hubble-relay port
+    port: 4245
+    targetPort: grpc
+---
+apiVersion: v1
+kind: Service
+metadata:
+  # dummy service to support hubble cli port-forward
+  name: hubble-relay
+  namespace: calico-system
+spec:
+  selector:
+    app: goldmane-hubble-bridge
+  type: ClusterIP
+  ports:
+  - name: grpc
+  # default hubble-relay port
+    port: 4245
+    targetPort: grpc
+---
+

@@ -1,0 +1,11 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/datreeio/CRDs-catalog/main/projectcalico.org/stagednetworkpolicy_v3.json
+apiVersion: projectcalico.org/v3
+kind: StagedNetworkPolicy
+metadata:
+  name: deny-all
+  namespace: default
+spec:
+  types:
+    - Egress
+  egress:
+    - action: Deny

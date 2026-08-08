@@ -1,0 +1,60 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/datreeio/CRDs-catalog/main/projectcalico.org/networkpolicy_v3.json
+apiVersion: crd.projectcalico.org/v1
+kind: NetworkPolicy
+metadata:
+  labels:
+    projectcalico.org/tier: calico-system
+  name: calico-system.hubble-bridge
+  namespace: calico-system
+spec:
+  egress:
+  - action: Allow
+    destination:
+      namespaceSelector: projectcalico.org/name == 'kube-system'
+      ports:
+      - 53
+      selector: k8s-app in { 'kube-dns', 'coredns' }
+    protocol: UDP
+  - action: Allow
+    destination:
+      services:
+        name: kubernetes
+        namespace: default
+    protocol: TCP
+  - action: Allow
+    destination:
+      ports:
+      - 7443
+      selector: k8s-app == 'goldmane'
+    protocol: TCP
+  # - action: Allow
+  #   destination:
+  #     nets:
+  #     - 10.96.0.1/32
+  #     ports:
+  #     - 443
+  #   protocol: TCP
+  # - action: Pass
+  ingress:
+  - action: Allow
+    destination:
+      ports:
+      - 443
+    protocol: TCP
+    source:
+      nets:
+      - 0.0.0.0/0
+  - action: Allow
+    destination:
+      ports:
+      - 443
+    protocol: TCP
+    source:
+      nets:
+      - ::/0
+  order: 1
+  selector: app == 'goldmane-hubble-bridge'
+  tier: calico-system
+  types:
+  - Ingress
+  - Egress

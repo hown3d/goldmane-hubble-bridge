@@ -1,0 +1,60 @@
+# https://kubernetes.io/docs/concepts/workloads/controllers/deployment/
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: goldmane-hubble-bridge
+  namespace: calico-system
+  labels:
+    app: goldmane-hubble-bridge
+spec:
+  selector:
+    matchLabels:
+      app: goldmane-hubble-bridge
+  replicas: 1
+  strategy:
+    rollingUpdate:
+      maxSurge: 25%
+      maxUnavailable: 25%
+    type: RollingUpdate
+  template:
+    metadata:
+      labels:
+        app: goldmane-hubble-bridge
+    spec:
+      serviceAccountName: goldmane-hubble-bridge 
+      containers:
+      - name: bridge
+        image: goldmane-hubble-bridge
+        resources:
+          requests:
+            cpu: 100m
+            memory: 100Mi
+          limits:
+            cpu: 100m
+            memory: 100Mi
+        args:
+          - --goldmane-tls-crt-file=/goldmane-certs/tls.crt
+          - --goldmane-tls-key-file=/goldmane-certs/tls.key
+          - --goldmane-tls-ca-crt-file=/etc/pki/tls/certs/tigera-ca-bundle.crt
+          - --log-level=debug
+        ports:
+        - containerPort: 4245
+          name: grpc
+        volumeMounts:
+        - mountPath: /goldmane-certs
+          name: goldmane-certs
+          readOnly: true
+        - mountPath: /etc/pki/tls/certs
+          name: tigera-ca-bundle
+          readOnly: true
+      volumes:
+      - name: goldmane-certs
+        secret:
+          defaultMode: 420
+          secretName: node-certs
+      - configMap:
+          defaultMode: 420
+          name: tigera-ca-bundle
+        name: tigera-ca-bundle
+---
+
