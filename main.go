@@ -43,8 +43,7 @@ var (
 	logLevel             slog.LevelVar
 	configOverrides      = &clientcmd.ConfigOverrides{}
 
-	defaultTimeout       = time.Minute * 1
-	defaultFlushInterval = time.Second * 10
+	defaultTimeout = time.Minute * 1
 )
 
 func init() {
@@ -71,17 +70,20 @@ func run(ctx context.Context) error {
 		Level: logLevel.Level(),
 	}))
 
+	logEvents := []logging.LoggableEvent{
+		logging.StartCall, logging.FinishCall,
+	}
+	if logLevel.Level() == slog.LevelDebug {
+		logEvents = append(logEvents, []logging.LoggableEvent{logging.PayloadSent, logging.PayloadReceived}...)
+	}
 	opts := []logging.Option{
-		logging.WithLogOnEvents(logging.StartCall, logging.FinishCall, logging.PayloadSent, logging.PayloadReceived),
-		// Add any other option (check functions starting with logging.With).
+		logging.WithLogOnEvents(logEvents...),
 	}
 	s := grpc.NewServer(grpc.ChainUnaryInterceptor(
 		logging.UnaryServerInterceptor(InterceptorLogger(logger), opts...),
-		// Add any other interceptor you want.
 	),
 		grpc.ChainStreamInterceptor(
 			logging.StreamServerInterceptor(InterceptorLogger(logger), opts...),
-			// Add any other interceptor you want.
 		))
 
 	kubeClient, err := newKubeClient()
