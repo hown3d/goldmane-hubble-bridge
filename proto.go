@@ -24,6 +24,9 @@ func protoFiltersForFlowRequest(req *observerpb.GetFlowsRequest) ([]*goldmanepb.
 	}
 
 	for _, filter := range req.GetWhitelist() {
+		if err := validateFilter(filter); err != nil {
+			return nil, err
+		}
 		goldmaneFilter, err := protoFilterFromFlowFilter(filter)
 		if err != nil {
 			return nil, err
@@ -45,9 +48,6 @@ func protoFilterFromFlowFilter(filter *observerpb.FlowFilter) (*goldmanepb.Filte
 	var allSources []types.NamespacedName
 	allSources = append(allSources, toNamespacedNames(filter.GetSourcePod())...)
 	allSources = append(allSources, toNamespacedNamesWorkload(filter.GetSourceWorkload())...)
-	// not yet supported
-	// allSources = append(allSources, toNamespacedNames(filter.GetSourceIp())...)
-	// allSources = append(allSources, toNamespacedNames(filter.GetSourceService())...)
 	for _, source := range allSources {
 		if source.Name != "" {
 			goldmaneFilter.SourceNames = append(goldmaneFilter.SourceNames, &goldmanepb.StringMatch{
@@ -66,9 +66,6 @@ func protoFilterFromFlowFilter(filter *observerpb.FlowFilter) (*goldmanepb.Filte
 	var allDestinations []types.NamespacedName
 	allDestinations = append(allDestinations, toNamespacedNames(filter.GetDestinationPod())...)
 	allDestinations = append(allDestinations, toNamespacedNamesWorkload(filter.GetDestinationWorkload())...)
-	// not yet supported
-	// allDestinations = append(allDestinations, toNamespacedNames(filter.GetDestinationIp())...)
-	// allDestinations = append(allDestinations, toNamespacedNames(filter.GetDestinationService())...)
 	for _, dest := range allDestinations {
 		if dest.Name != "" {
 			goldmaneFilter.DestNames = append(goldmaneFilter.DestNames, &goldmanepb.StringMatch{
@@ -187,6 +184,7 @@ func protoFlowFromGoldmaneFlow(flow *goldmanepb.Flow) *observerpb.Flow {
 		hubbleFlow.EgressDeniedBy = protoPolicyHitsToHubblePolicies(allGoldmanePoliciesSlice, func(action goldmanepb.Action) bool {
 			return action == goldmanepb.Action_Deny
 		})
+
 		hubbleFlow.EgressAllowedBy = protoPolicyHitsToHubblePolicies(allGoldmanePoliciesSlice, func(action goldmanepb.Action) bool {
 			return action == goldmanepb.Action_Allow
 		})
@@ -199,6 +197,12 @@ func protoFlowFromGoldmaneFlow(flow *goldmanepb.Flow) *observerpb.Flow {
 		hubbleFlow.IngressAllowedBy = protoPolicyHitsToHubblePolicies(allGoldmanePoliciesSlice, func(action goldmanepb.Action) bool {
 			return action == goldmanepb.Action_Allow
 		})
+	}
+
+	if hubbleFlow.Verdict == observerpb.Verdict_DROPPED || hubbleFlow.Verdict == observerpb.Verdict_AUDIT {
+		if len(hubbleFlow.EgressDeniedBy) > 0 || len(hubbleFlow.IngressDeniedBy) > 0 {
+			hubbleFlow.DropReasonDesc = observerpb.DropReason_POLICY_DENIED
+		}
 	}
 
 	if sourceEndpointType == goldmanepb.EndpointType_WorkloadEndpoint {

@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"errors"
 	"io"
 	"log/slog"
 
@@ -36,10 +37,12 @@ func (b *bridgeServer) GetFlows(req *observerpb.GetFlowsRequest, stream grpc.Ser
 
 	// TODO: post request filter. We cannot server side filter some fields, e.g. destination service, but we can client side filter them before returning to the original client
 	if err := b.handleList(req, stream); err != nil {
-		return err
+		return toStatusError(err)
 	}
 	if req.Follow {
-		return b.handleFollow(req, stream)
+		if err := b.handleFollow(req, stream); err != nil {
+			return toStatusError(err)
+		}
 	}
 	return nil
 }
@@ -285,4 +288,29 @@ func (b *bridgeServer) GetAgentEvents(*observerpb.GetAgentEventsRequest, grpc.Se
 // GetDebugEvents implements [observer.ObserverServer].
 func (b *bridgeServer) GetDebugEvents(*observerpb.GetDebugEventsRequest, grpc.ServerStreamingServer[observerpb.GetDebugEventsResponse]) error {
 	return status.Error(codes.Unimplemented, "get agent events is not implemented")
+}
+
+func toStatusError(err error) error {
+	code := codes.Internal
+	for _, err := range unwrapErrors(err) {
+		if _, ok := errors.AsType[errUnsupportedFilter](err); ok {
+			code = codes.InvalidArgument
+		}
+	}
+	return status.Error(code, err.Error())
+}
+
+func unwrapErrors(err error) []error {
+	switch x := err.(type) {
+	case interface{ Unwrap() error }:
+		err = x.Unwrap()
+		if err == nil {
+			return nil
+		}
+		return []error{err}
+	case interface{ Unwrap() []error }:
+		return x.Unwrap()
+	default:
+		return nil
+	}
 }
