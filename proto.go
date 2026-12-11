@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"log/slog"
 	"maps"
+	"net/netip"
 	"slices"
 	"strconv"
 	"strings"
@@ -138,6 +139,17 @@ func protoFlowFromGoldmaneFlow(flow *goldmanepb.Flow) *observerpb.Flow {
 	maps.Insert(allGoldmanePolicies, maps.All(enforcedGoldmanePolicies))
 	allGoldmanePoliciesSlice := slices.Collect(maps.Values(allGoldmanePolicies))
 
+	var (
+		sourceIP netip.Addr
+		destIP   netip.Addr
+	)
+	if len(flow.SourceIps) > 0 {
+		sourceIP, _ = netip.ParseAddr(flow.SourceIps[0])
+	}
+	if len(flow.DestIps) > 0 {
+		destIP, _ = netip.ParseAddr(flow.DestIps[0])
+	}
+
 	hubbleFlow := &observerpb.Flow{
 		Time: timestamppb.New(time.Unix(flow.GetStartTime(), 0)),
 		Emitter: &observerpb.Emitter{
@@ -161,8 +173,20 @@ func protoFlowFromGoldmaneFlow(flow *goldmanepb.Flow) *observerpb.Flow {
 		NodeName:         "",
 		NodeLabels:       []string{},
 		TrafficDirection: protoTrafficDirectionFromReporter(key.GetReporter()),
-		// currently goldmane does not include ip addresses, needs https://github.com/projectcalico/calico/pull/13063
-		IP: &observerpb.IP{},
+		IP:               &observerpb.IP{},
+	}
+
+	if sourceIP.IsValid() {
+		if sourceIP.Is4() {
+			hubbleFlow.IP.IpVersion = observerpb.IPVersion_IPv4
+		}
+		if sourceIP.Is6() {
+			hubbleFlow.IP.IpVersion = observerpb.IPVersion_IPv6
+		}
+		hubbleFlow.IP.Source = sourceIP.String()
+	}
+	if destIP.IsValid() {
+		hubbleFlow.IP.Destination = destIP.String()
 	}
 
 	for key, pol := range pendingGoldmanePolicies {

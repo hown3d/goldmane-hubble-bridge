@@ -2,6 +2,7 @@
 version: v2
 inputs:
   - git_repo: https://github.com/projectcalico/calico.git
+    branch: master
     subdir: goldmane
 plugins:
 - remote: buf.build/protocolbuffers/go:v1.36.11

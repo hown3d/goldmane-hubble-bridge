@@ -27,13 +27,13 @@ kubectl get secrets -n calico-system goldmane-key-pair -o yaml | yq '.data.["tls
 kubectl get cm -n calico-system goldmane-ca-bundle -o yaml | yq '.data.["ca.crt"]' > ca.crt
 ```
 
-2. Port-forward goldmane
+1. Port-forward goldmane
 
 ```bash
 kubectl port-forward -n calico-system deployments/goldmane 7443
 ```
 
-3. Start the bridge
+1. Start the bridge
 
 ```bash
 go run . --goldmane-target=localhost:7443 --goldmane-tls-key-file=tls.key --goldmane-tls-crt-file=tls.crt --goldmane-tls-ca-crt-file=ca.crt \
