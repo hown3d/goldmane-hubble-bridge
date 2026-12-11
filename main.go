@@ -39,6 +39,7 @@ var (
 	goldmaneTLSKeyFile   = pflag.String("goldmane-tls-key-file", "", "grpc target where goldmane is listening")
 	goldmaneTLSCaCrtFile = pflag.String("goldmane-tls-ca-crt-file", "", "grpc target where goldmane is listening")
 	goldmaneTLSCrtFile   = pflag.String("goldmane-tls-crt-file", "", "grpc target where goldmane is listening")
+	skipVerify           = pflag.Bool("tls-skip-verify", false, "skip verification of goldmane server certificate")
 	calicoNamespace      = pflag.String("calico-namespace", "calico-system", "namespace where calico is running in")
 	logLevel             slog.LevelVar
 	configOverrides      = &clientcmd.ConfigOverrides{}
@@ -93,7 +94,7 @@ func run(ctx context.Context) error {
 
 	creds := insecure.NewCredentials()
 	if goldmaneTLSCrtFile != nil {
-		clientcreds, err := ClientCredentials(*goldmaneTLSCrtFile, *goldmaneTLSKeyFile, *goldmaneTLSCaCrtFile)
+		clientcreds, err := ClientCredentials(*goldmaneTLSCrtFile, *goldmaneTLSKeyFile, *goldmaneTLSCaCrtFile, *skipVerify)
 		if err != nil {
 			return err
 		}
@@ -142,8 +143,8 @@ func newKubeClient() (*kubernetes.Clientset, error) {
 
 // ClientCredentials returns the transport credentials for a Goldmane gRPC client, configured to
 // authenticate with mTLS using the provided client certificate, key, and CA certificate.
-func ClientCredentials(cert, key, ca string) (credentials.TransportCredentials, error) {
-	tlsCfg, err := tlsConfig(cert, key, ca)
+func ClientCredentials(cert, key, ca string, skipVerify bool) (credentials.TransportCredentials, error) {
+	tlsCfg, err := tlsConfig(cert, key, ca, skipVerify)
 	if err != nil {
 		return nil, err
 	}
@@ -151,7 +152,7 @@ func ClientCredentials(cert, key, ca string) (credentials.TransportCredentials, 
 	return creds, nil
 }
 
-func tlsConfig(cert, key, caFile string) (*tls.Config, error) {
+func tlsConfig(cert, key, caFile string, skipVerify bool) (*tls.Config, error) {
 	// Load client cert.
 	slog.With(
 		"cert", cert,
@@ -176,7 +177,8 @@ func tlsConfig(cert, key, caFile string) (*tls.Config, error) {
 
 	// Create TLS config.
 	return &tls.Config{
-		Certificates: []tls.Certificate{certificate},
-		RootCAs:      caCertPool,
+		Certificates:       []tls.Certificate{certificate},
+		RootCAs:            caCertPool,
+		InsecureSkipVerify: skipVerify,
 	}, nil
 }
